@@ -177,3 +177,49 @@ if st.button("Generate schedule"):
                 )
         else:
             st.success("No scheduling conflicts.")
+
+st.divider()
+
+# ---------------------------------------------------------------------------
+# AI Scheduling Agent
+# ---------------------------------------------------------------------------
+
+st.subheader("🤖 AI Scheduling Agent")
+st.caption("The agent analyzes your schedule, detects conflicts, and suggests fixes using Gemini.")
+
+if st.button("▶️ Run Agent"):
+    if not st.session_state.owner.pets:
+        st.warning("Add a pet and some tasks first.")
+    else:
+        from pawpal_agent import run_agent
+        scheduler = Scheduler(pets=st.session_state.owner.pets)
+        todays_tasks = scheduler.get_tasks_for_today()
+        
+        with st.spinner("Agent is thinking..."):
+            trace = run_agent(scheduler, st.session_state.owner)
+
+        st.subheader("🧾 Agent Trace")
+        for step in trace:
+            if step.startswith("✅"):
+                st.success(step)
+            elif step.startswith("⚠️"):
+                st.warning(step)
+            elif step.startswith("🚨"):
+                st.error(step)
+            elif step.startswith("💡"):
+                st.info(step)
+            else:
+                st.write(step)
+
+        # Human approval section
+        if any("human approval needed" in s for s in trace):
+            st.divider()
+            st.subheader("👤 Human Review Required")
+            st.warning("The agent flagged a high-risk change. Do you approve this schedule adjustment?")
+            col1, col2 = st.columns(2)
+            with col1:
+                if st.button("✅ Approve"):
+                    st.success("Change approved! Update your schedule manually above.")
+            with col2:
+                if st.button("❌ Reject"):
+                    st.info("Change rejected. Schedule remains unchanged.")
