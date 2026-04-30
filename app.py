@@ -185,7 +185,7 @@ st.divider()
 # ---------------------------------------------------------------------------
 
 st.subheader("🤖 AI Scheduling Agent")
-st.caption("The agent analyzes your schedule, detects conflicts, and suggests fixes using Gemini.")
+st.caption("The agent analyzes your schedule, detects conflicts, and suggests fixes using Groq.")
 
 if st.button("▶️ Run Agent"):
     if not st.session_state.owner.pets:
