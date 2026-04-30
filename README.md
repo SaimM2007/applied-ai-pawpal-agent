@@ -1,108 +1,94 @@
-# PawPal+ (Module 2 Project)
+# PawPal+ Agentic Scheduling Assistant
 
-You are building **PawPal+**, a Streamlit app that helps a pet owner plan care tasks for their pet.
+A smart pet care management system that uses an LLM-powered agent to detect scheduling conflicts, suggest fixes, and decide whether to act automatically or ask the owner first.
 
-📸 Demo
+## Base Project
 
-<a href="pawpal_demo_1.png" target="_blank"><img src='pawpal_demo_1.png' title='PawPal App' width='100%' alt='PawPal App' /></a>
+This project extends **PawPal+** from CodePath AI110 Module 2. The original system let pet owners register pets, schedule care tasks (walks, feeds, medications, appointments), and view a sorted daily schedule with conflict detection. It used Python OOP with a Streamlit UI and had a pytest suite covering 12 core behaviors.
 
-<a href="pawpal_demo_2.png" target="_blank"><img src='pawpal_demo_2.png' title='PawPal App' width='100%' alt='PawPal App' /></a>
+## What's New
 
-## Scenario
+The original PawPal+ had no AI — just rule-based scheduling logic. This version adds a full agentic workflow on top of that foundation. The agent detects conflicts, calls an LLM for fix suggestions, scores how risky each suggestion is, and either auto-applies the fix or asks the owner to approve it. Every decision the agent makes is logged in a visible trace so the owner always knows what happened and why.
 
-A busy pet owner needs help staying consistent with pet care. They want an assistant that can:
+## System Architecture
 
-- Track pet care tasks (walks, feeding, meds, enrichment, grooming, etc.)
-- Consider constraints (time available, priority, owner preferences)
-- Produce a daily plan and explain why it chose that plan
+![Architecture Diagram](assets/architecture.png)
 
-Your job is to design the system first (UML), then implement the logic in Python, then connect it to the Streamlit UI.
+The flow goes like this: the owner adds pets and tasks in the Streamlit UI, clicks Run Agent, and the agent takes over. It first scans the schedule for conflicts using rule-based logic, then calls the Groq LLM with the conflict summary to get a natural language fix suggestion, then runs that suggestion through the risk assessor to score how dangerous it is to apply automatically. Low-risk suggestions get auto-approved. High-risk ones (medication, appointments, P1 tasks) get sent back to the owner for manual approval.
 
-## Features
+## Setup
 
-- **Owner and pet management**: Register an owner and add multiple pets, each with their own task list.
-- **Task scheduling**: Add care tasks with a type, priority level, scheduled time, and optional daily recurrence.
-- **Sort by time**: View today's tasks in chronological order using `sort_by_time()`.
-- **Sort by priority**: View tasks ranked by urgency (P1 = highest) with time as a tiebreaker via `sort_by_priority()`.
-- **Conflict warnings**: The scheduler automatically flags any two tasks within 15 minutes of each other and tells you which pets are affected and when.
-- **Daily recurrence**: Marking a recurring task complete auto-generates the next occurrence for the following day using `timedelta`.
-- **Task filtering**: Filter tasks across all pets by pet, completion status, or task type using `filter_tasks()`.
-- **Interactive UI**: A Streamlit interface lets you manage everything in the browser with sort controls and real-time conflict detection.
-
-## What you will build
-
-Your final app should:
-
-- Let a user enter basic owner + pet info
-- Let a user add/edit tasks (duration + priority at minimum)
-- Generate a daily schedule/plan based on constraints and priorities
-- Display the plan clearly (and ideally explain the reasoning)
-- Include tests for the most important scheduling behaviors
-
-## Getting started
-
-### Setup
+You need Python 3.10+ and a free Groq API key from https://console.groq.com.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\Scripts\activate
+git clone https://github.com/SaimM2007/applied-ai-pawpal-agent.git
+cd applied-ai-pawpal-agent
+python -m venv venv
+venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### Run the app
+Create a `.env` file in the root folder:
+GROQ_API_KEY=your_groq_key_here
+
+Run the app:
 
 ```bash
 streamlit run app.py
 ```
 
-### Suggested workflow
+Run the test harness:
 
-1. Read the scenario carefully and identify requirements and edge cases.
-2. Draft a UML diagram (classes, attributes, methods, relationships).
-3. Convert UML into Python class stubs (no logic yet).
-4. Implement scheduling logic in small increments.
-5. Add tests to verify key behaviors.
-6. Connect your logic to the Streamlit UI in `app.py`.
-7. Refine UML so it matches what you actually built.
+```bash
+python evaluate.py
+```
 
-## Testing PawPal+
-
-### Run the tests
+Run the full pytest suite:
 
 ```bash
 python -m pytest
 ```
 
-### What the tests cover
+## Sample Interactions
 
-The test suite has 12 tests across the following behaviors:
+**Scenario 1: Low-risk conflict.** Two walk tasks at 8:00 AM, both P3. The agent detects the conflict, the LLM suggests moving one walk to 8:30 AM, the risk assessor scores it LOW, and the agent auto-approves the change.
 
-- **Task completion**: verifying `mark_complete()` correctly flips the status
-- **Task addition**: confirming adding a task increases the pet's task count
-- **Sorting correctness**: tasks added out of order are returned chronologically by `sort_by_time()` and by urgency via `sort_by_priority()`
-- **Recurrence logic**: marking a daily recurring task complete auto-generates a new task for the following day
-- **Conflict detection**: the scheduler correctly flags tasks at the same or overlapping times, and ignores tasks that are far apart
-- **Edge cases**: pet with no tasks, filtering complete tasks when none exist, filtering by pet ID across multiple pets
+**Scenario 2: High-risk conflict.** Medication at 8:00 AM and a walk at 8:00 AM, medication is P1. The agent detects the conflict, the LLM suggests rescheduling the medication, the risk assessor scores it HIGH (medication plus P1 puts the score at 8), and the agent defers to the owner for manual approval.
 
-### Confidence level
+**Scenario 3: Clean schedule.** Walk at 7:00 AM, feed at 1:00 PM, medication at 8:00 PM. The agent finds no conflicts and returns "No conflicts detected. Schedule looks good!"
 
-⭐⭐⭐⭐⭐ (5/5)
+## Test Harness Results
 
-All core scheduling behaviors are covered including sorting, recurrence, conflict detection, filtering, and edge cases like empty pets and no completed tasks.
+Running `python evaluate.py` produces 8/8 tests passing across conflict detection, risk scoring, auto-fix decisions, sort order, and edge cases. The original pytest suite also has 12/12 tests passing covering sorting, recurrence, conflict detection, and empty pet edge cases.
 
----
+## Design Decisions
 
-## Optional Extensions Completed
+Groq was chosen over Gemini because the free tier rate limits on Gemini hit quota after 2 calls during testing. Rule-based conflict detection was kept separate from the LLM because rules are faster, cheaper, and fully predictable — the LLM is only used for the part that needs natural language reasoning. Medication tasks always trigger human review regardless of priority because wrong medication timing can genuinely harm a pet and the safest default is always to ask. The main tradeoff is that conflict detection is time-point based only, so tasks that overlap in duration but not start time can slip through.
 
-- **Challenge 3: Advanced Priority Scheduling and UI** — went beyond simple time sorting by implementing priority-based scheduling where P1 tasks always appear before lower priority ones. Added color-coded priority badges (🔴 P1, 🟠 P2, 🟡 P3, 🟢 P4, ⚪ P5) to the Streamlit schedule table so urgency is visible at a glance.
-- **Challenge 4: Professional UI and Output Formatting** — added task type emojis (🦮 walk, 🍽️ feed, 💊 medication, 🏥 appointment) as color-coded status indicators throughout the UI, including the schedule table, the "Add task" success message, and the conflict warning messages. This significantly improves the readability and overall feel of the assistant.
+## Testing Summary
 
-## Smarter Scheduling
+8/8 evaluation script tests passed and 12/12 pytest tests passed. The agent correctly deferred all medication and appointment tasks to human review and auto-approved low-priority walk and feed conflicts. The main issue found during testing was the LLM occasionally returning a task title that did not exactly match any task in the system, causing the risk assessor to fall back to the first conflicting task. This did not break the workflow but could produce a slightly off risk score in edge cases.
 
-PawPal+ includes a set of algorithmic features that make task management more intelligent:
+## Reflection
 
-- **Sort by time**: Tasks can be ordered chronologically using `sort_by_time()`.
-- **Sort by priority**: Tasks are ranked by urgency (1 = highest) with time as a tiebreaker via `sort_by_priority()`.
-- **Filter tasks**: Filter across all pets by pet ID, completion status, or task type using `filter_tasks()`.
-- **Conflict detection**: The scheduler flags any two tasks within 15 minutes of each other as a potential conflict using `detect_conflicts()`.
-- **Recurring tasks**: Marking a recurring task complete automatically generates the next occurrence using `timedelta`.
+Building this taught me that agentic systems are less about making the AI smarter and more about designing good guardrails around it. The LLM suggestion step is actually the least reliable part of the whole pipeline. The rule-based conflict detector and risk assessor do most of the real work. The LLM adds natural language reasoning on top but needs strict output formatting and fallback logic to be trustworthy in a real system.
+
+## Demo Walkthrough
+
+[Loom video link — add after recording]
+
+## Repo Structure
+applied-ai-pawpal-agent/
+├── app.py
+├── pawpal_agent.py
+├── pawpal_system.py
+├── evaluate.py
+├── reliability/
+│   └── risk_assessor.py
+├── tests/
+│   └── test_pawpal.py
+├── assets/
+│   └── architecture.png
+├── model_card.md
+├── requirements.txt
+└── README.md
