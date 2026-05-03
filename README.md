@@ -75,7 +75,7 @@ Building this taught me that agentic systems are less about making the AI smarte
 
 ## Demo Walkthrough
 
-[Loom video link — add after recording]
+[[Demo video link (Loom Recording)](https://www.loom.com/share/d23b0bcba54b460ca5924752a40aeb2d)]
 
 ## Repo Structure
 applied-ai-pawpal-agent/
